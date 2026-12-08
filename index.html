@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cycle-Aware Copilot Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a notes rail on the left, one phone on the right. The phone runs the five copilot screens as a clickable flow. */
+:root{
+  color-scheme: dark;
+  --bg:#07080B;
+  --panel:#0F1218;
+  --raised:#1C1D21;
+  --raised-2:#26282E;
+  --line:#2A2D36;
+  --text:#F3F1EC;
+  --body:#C7CAD4;
+  --muted:#9CA1AF;
+  --ember:#FF8A3D;
+  --pink:#FF4D82;
+  --mint:#3EE0A8;
+  --violet:#A99BFF;
+  --font:'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+.stage{min-height:100%;display:grid;grid-template-columns:minmax(280px,360px) auto;gap:56px;justify-content:center;align-items:center;padding:32px 24px;background:
+  radial-gradient(ellipse 60% 50% at 15% 10%, rgba(18,96,104,.45), transparent 70%),
+  radial-gradient(ellipse 60% 50% at 85% 95%, rgba(130,28,58,.40), transparent 70%), var(--bg)}
+.rail{display:flex;flex-direction:column;gap:22px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--ember)}
+.rail h1{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+.rail p.lead{color:var(--body);font-size:15px}
+.steps{display:flex;flex-direction:column;gap:6px;list-style:none}
+.step{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid transparent;color:var(--muted)}
+.step:hover{background:var(--panel)}
+.step .n{width:26px;height:26px;border-radius:13px;border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+.step .t{font-weight:600;font-size:15px;color:var(--body)}
+.step .s{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.step.on{background:var(--panel);border-color:var(--line);color:var(--text)}
+.step.on .n{background:linear-gradient(135deg,var(--ember),var(--pink));border-color:transparent;color:#1a0d10}
+.step.on .t{color:var(--text)}
+.hint{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.hint b{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mint);margin-bottom:6px;font-weight:600}
+.hint p{font-size:14px;color:var(--body)}
+.reset{align-self:flex-start;padding:10px 16px;border:1px solid var(--line);border-radius:12px;color:var(--body);font-size:14px;font-weight:600}
+.reset:hover{background:var(--panel)}
+.fine{font-size:12px;color:var(--muted)}
+
+/* phone */
+.phone{position:relative;width:390px;height:844px;border-radius:48px;overflow:hidden;background:#000;border:1px solid #33363f;box-shadow:0 30px 80px rgba(0,0,0,.6), 0 0 0 8px #0c0d11}
+.bg{position:absolute;inset:0;background:
+  radial-gradient(ellipse 90% 40% at 0% 25%, rgba(18,96,104,.55), transparent 70%),
+  radial-gradient(ellipse 70% 30% at 100% 55%, rgba(120,90,10,.30), transparent 70%),
+  radial-gradient(ellipse 90% 35% at 60% 100%, rgba(110,20,50,.45), transparent 70%), #000}
+.status{position:absolute;top:0;left:0;right:0;height:44px;display:flex;justify-content:space-between;align-items:center;padding:6px 28px 0;font-weight:600;font-size:15px;z-index:5}
+.status span:last-child{font-size:12px;font-weight:500}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:44px}
+.scroll{flex:1;overflow-y:auto;padding:0 20px 20px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.topbar{display:flex;align-items:center;gap:14px;padding:10px 20px 14px;background:rgba(28,29,33,.92)}
+.topbar .ttl{flex:1}
+.topbar h2{font-size:22px;font-weight:700;line-height:1.15}
+.topbar .sub{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.ib{width:36px;height:36px;border-radius:18px;display:grid;place-items:center;color:var(--text)}
+.ib:hover{background:rgba(255,255,255,.08)}
+.ib svg{width:22px;height:22px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:4px 14px 14px;background:rgba(28,29,33,.92)}
+.day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:76px;border-radius:16px;border:1px solid transparent;color:var(--muted)}
+.day:hover{background:rgba(255,255,255,.05)}
+.day .w{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.day .d{font-size:20px;font-weight:600;line-height:1}
+.day i{width:6px;height:6px;border-radius:3px;background:transparent;display:block}
+.day.dy i{background:#E8B63A}.day.dp i{background:var(--pink)}
+.day.sel{color:var(--text);background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28)}
+.rowh{display:flex;justify-content:space-between;align-items:baseline;padding:18px 0 12px}
+.rowh h3{font-size:28px;font-weight:700}
+.rowh span{font-size:15px;font-weight:700;letter-spacing:.04em}
+.card{background:var(--raised);border:1px solid var(--raised-2);border-radius:20px;padding:16px}
+.cp-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.cp-tag{font-weight:700;letter-spacing:.12em;background:linear-gradient(90deg,var(--ember),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent;display:flex;align-items:center;gap:6px}
+.cp-phase{color:var(--violet);display:flex;align-items:center;gap:6px}
+.cp-phase::before{content:"";width:7px;height:7px;border-radius:4px;background:var(--violet)}
+.cp-phase.off{color:var(--muted)}.cp-phase.off::before{background:var(--muted)}
+.card h4{font-size:18px;font-weight:700;margin-top:10px}
+.card .opt{font-size:14px;color:var(--muted);margin-top:2px}
+.scale{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:12px}
+.scale button{aspect-ratio:1;border-radius:50%;background:var(--raised-2);font-size:13px;font-weight:600;color:var(--body)}
+.scale button[aria-pressed="true"]{background:#fff;color:#111}
+.scale-l{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{padding:10px 16px;border-radius:24px;border:1px solid var(--raised-2);font-size:14px;font-weight:500;color:var(--text)}
+.chip[aria-pressed="true"]{background:#fff;color:#111;border-color:#fff}
+.note{margin-top:12px;font-size:13px;color:var(--body);padding:10px 14px;border-radius:14px;background:rgba(62,224,168,.08);border:1px solid rgba(62,224,168,.25)}
+.ex{display:flex;gap:14px;padding:12px 0;align-items:flex-start}
+.ex img{width:78px;height:78px;border-radius:10px;object-fit:cover;background:#fff;flex:none}
+.ex b{display:block;font-size:16px;font-weight:600;line-height:1.25}
+.ex span{font-size:14px;color:var(--muted)}
+.ex .dots{margin-left:auto;color:var(--muted);padding:0 4px}
+.bar{display:flex;gap:10px;padding:14px 16px 22px;background:rgba(20,20,22,.95);border-radius:28px 28px 0 0}
+.btn{flex:1;height:50px;border-radius:12px;font-weight:700;letter-spacing:.08em;font-size:14px;text-transform:uppercase;background:var(--raised-2);color:var(--text)}
+.btn:hover{background:#33353d}
+.btn.pri{background:#fff;color:#111}
+.btn.pri span{background:linear-gradient(90deg,var(--ember),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.btn.pri:hover{background:#f1efe9}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.link{font-weight:700;letter-spacing:.08em;font-size:13px;text-transform:uppercase;padding:10px 8px}
+.link.o{color:var(--ember)}.link.m{color:var(--muted)}
+.links{display:flex;justify-content:center;gap:22px;padding:6px 0 4px}
+
+/* sheet and overlays */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);z-index:10;animation:fade .2s ease}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:11;background:var(--raised);border-radius:28px 28px 0 0;padding:12px 22px 22px;animation:up .28s ease;max-height:86%;overflow-y:auto;scrollbar-width:none}
+.grab{width:44px;height:5px;border-radius:3px;background:#55575f;margin:0 auto 18px}
+.sheet h3{font-size:24px;font-weight:700}
+.sheet p.t{color:var(--muted);font-size:15px;margin-top:10px}
+.input{width:100%;margin-top:14px;padding:16px;border-radius:14px;border:0;background:var(--raised-2);color:var(--text);font:inherit;font-size:15px}
+.input::placeholder{color:#7a7e8a}
+.stack{display:flex;flex-direction:column;gap:6px;margin-top:16px}
+.btn.full{flex:none;width:100%}
+.center{text-align:center}
+.foot{font-size:12.5px;color:var(--muted);text-align:center;margin-top:12px}
+.full-screen{padding-top:44px}
+.close{align-self:flex-end;margin:6px 14px 0}
+.h1{font-size:34px;font-weight:700;line-height:1.1;letter-spacing:-.01em}
+.p{color:var(--body);font-size:16px;margin-top:12px}
+.sum{margin-top:16px;padding:6px 16px}
+.sumrow{padding:14px 0;border-bottom:1px solid var(--raised-2)}
+.sumrow:last-of-type{border-bottom:0}
+.sumrow .k{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.sumrow .v{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;margin-top:4px;flex-wrap:wrap}
+.sumrow s{color:var(--muted);font-size:17px;font-weight:500}
+.sumrow .ar{color:var(--pink)}
+.why{font-size:14px;color:var(--muted);padding:10px 0 4px}
+.trainer{display:flex;gap:14px;align-items:center}
+.av{width:56px;height:56px;border-radius:28px;background:var(--raised-2);display:grid;place-items:center;font-weight:700}
+.sec{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:24px 0 6px}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0}
+.tg .k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tg .v{font-size:18px;font-weight:500;margin-top:2px}
+.tg.dis{opacity:.45}
+.sw{width:52px;height:32px;border-radius:16px;background:#3a3c44;position:relative;flex:none;transition:background .15s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:28px;height:28px;border-radius:14px;background:#fff;transition:transform .15s}
+.sw[aria-checked="true"]{background:#30D158}
+.sw[aria-checked="true"]::after{transform:translateX(20px)}
+.concept{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:14px;padding:14px 16px;border-radius:16px;border:1px dashed #4a4d58;background:rgba(169,155,255,.07)}
+.concept .pill{font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--violet);border:1px solid rgba(169,155,255,.5);border-radius:10px;padding:2px 7px}
+.concept b{display:block;font-size:15px}
+.concept span.s{font-size:13px;color:var(--muted)}
+.ok{width:68px;height:68px;border-radius:34px;background:rgba(62,224,168,.14);display:grid;place-items:center;margin:8px auto 14px;color:var(--mint)}
+.ok svg{width:34px;height:34px}
+.slots{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.slot{padding:14px 16px;border-radius:14px;background:var(--raised-2);text-align:left;font-weight:600;display:flex;justify-content:space-between}
+.slot:hover{background:#33353d}
+.hm{padding:6px 20px 20px}
+.hm .hi{font-size:13px;color:var(--muted);margin-top:8px}.hm h1{font-size:28px;font-weight:700;margin:2px 0 16px}
+.hcard{border-radius:20px;padding:18px;background:linear-gradient(135deg,#2a1a14,#2a1420);border:1px solid #3b2a2a}
+.hcard .k{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--ember)}.hcard h3{font-size:24px;margin:4px 0 2px}.hcard p{color:var(--muted);font-size:14px;margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.tile{background:var(--raised);border:1px solid var(--raised-2);border-radius:16px;padding:14px;text-align:left}.tile b{display:block;font-size:15px}.tile span{font-size:12px;color:var(--muted)}
+.tabs{display:flex;justify-content:space-around;padding:10px 8px 22px;background:rgba(20,20,22,.96);border-top:1px solid var(--raised-2)}
+.tab{font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 10px}.tab i{width:22px;height:22px;border-radius:7px;background:var(--raised-2);display:block}.tab.on{color:var(--text)}.tab.on i{background:linear-gradient(135deg,var(--ember),var(--pink))}
+.toast{position:absolute;left:20px;right:20px;bottom:104px;z-index:20;background:#fff;color:#111;border-radius:14px;padding:12px 16px;font-size:14px;font-weight:600;animation:up .2s ease;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.danger{color:#FF6B6B}
+@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:860px){
+  .stage{grid-template-columns:1fr;gap:28px;padding:20px 16px;justify-items:center}
+  .rail{width:100%;max-width:390px}
+  .steps{flex-direction:row;flex-wrap:wrap}
+  .step{width:auto;padding:8px 12px}
+  .step .s{display:none}
+}
+@media (max-width:430px){
+  .phone{width:100%;height:calc(100vw * 2.165);max-height:844px;border-radius:36px;box-shadow:0 0 0 4px #0c0d11}
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="rail">
+    <div>
+      <p class="eyebrow">Cult.fit · Interactive prototype</p>
+      <h1>Cycle-aware copilot</h1>
+      <p class="lead" style="margin-top:10px">AI suggests. She decides. Click through the five screens exactly as she would on a hard day, plus the yoga option.</p>
+    </div>
+    <ol class="steps" id="steps"></ol>
+    <div class="hint"><b id="hint-k">Try this</b><p id="hint-t"></p></div>
+    <button class="reset" id="reset">Reset prototype</button>
+    <p class="fine">Prototype for a design assignment. Everything runs in this page; nothing is saved, sent or shared.</p>
+  </aside>
+  <main class="phone" id="phone" aria-label="Copilot prototype phone">
+    <div class="bg"></div>
+    <div class="status"><span>9:41</span><span>5G&nbsp; 100%</span></div>
+    <div id="app"></div>
+  </main>
+</div>
+
+<script>
+const IMG={inc:"data:image/jpeg;base64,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",smith:"data:image/jpeg;base64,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",row:"data:image/jpeg;base64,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"};
+const ICON={
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  spark:'<svg width="14" height="14" viewBox="0 0 24 24" fill="#FF8A3D"><path d="M12 2l2.2 6.3L20.5 10l-6.3 1.7L12 18l-2.2-6.3L3.5 10l6.3-1.7z"/></svg>'
+};
+const STEPS=[
+  ["home","Cult home","Where the flow starts"],
+  ["plan","Check-in","How she feels today"],
+  ["why","Ask why","Only after a repeated pattern"],
+  ["adapted","Adapted plan","Lighter, with the reason"],
+  ["trainer","Trainer","She picks what is shared"],
+  ["data","Your data","Consent and delete"],
+  ["yoga","Yoga flow","A gentler option"]
+];
+const HINTS={
+  home:["Start here","This is the Cult home. Tap Open plan to enter today’s workout. The back arrow on the plan brings you here."],
+  plan:["Try this","Set energy to 4, pick Cramps, then tap Modify. It is your third adjustment, so the copilot asks why."],
+  why:["Ask why","This sheet shows only after a repeated pattern and at most once a week. Pick a reason, then tap Adapt my plan."],
+  adapted:["Her decision","Every change is shown as before and after. Accept, Modify, keep the original or talk to a trainer."],
+  trainer:["She chooses what is shared","Toggle what the trainer can see, then message or book a call. Cycle phase stays off until she says so."],
+  yoga:["A gentler option","Pick a time and book Yoga flow. It replaces today’s push, and she can switch back from the plan screen."],
+  data:["Consent and control","Switch inputs off or delete cycle data. Turn the period app off and the phase estimate disappears from the plan."]
+};
+const REASONS=["Low energy","Cramps or pain","Low mood","Too intense","No time","Not feeling it","Something else"];
+const DAYS=[["3","TUE","y"],["4","WED","y"],["5","THU",""],["6","FRI","p"],["7","SAT",""],["8","SUN",""],["9","MON",""]];
+
+function fresh(){return{screen:"home",accepted:false,energy:null,chips:[],adjusted:2,asked:false,sheet:null,reasons:[],note:"",
+  settings:{period:true,health:true,checkin:true,why:true,trainer:false},draft:null,
+  share:{checkins:true,phase:false,history:true},overlay:null,toast:null,trainerStep:null,
+  p:{dur:45,int:'Moderate–high',reps:10},a:{dur:30,int:'Light',reps:8},edit:null,yoga:{slot:'Today · 6:00 pm',booked:null}};}
+let S=fresh();let toastT;
+
+const $=s=>document.querySelector(s);
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function toast(t){S.toast=t;clearTimeout(toastT);render();toastT=setTimeout(()=>{S.toast=null;render()},2600)}
+function go(screen){S.screen=screen;S.sheet=null;S.overlay=null;if(screen==="data")S.draft={...S.settings};render()}
+function sw(id,on,dis){return `<button class="sw" role="switch" aria-checked="${on}" data-act="tg" data-id="${id}" ${dis?'disabled':''} aria-label="${id}"></button>`}
+
+function phaseLabel(){return S.settings.period?'<span class="cp-phase">Day 24 · likely late luteal (est.)</span>':'<span class="cp-phase off">Phase hidden · period app off</span>'}
+
+const POSES=[["Child’s pose","3 min"],["Cat–cow","4 min"],["Supported bridge","5 min"],["Reclined twist","6 min"],["Legs up the wall","6 min"],["Breath and rest","6 min"]];
+function planHead(){return `<div class="topbar"><button class="ib" data-act="go" data-s="home" aria-label="Back to Cult home">${ICON.back}</button><div class="ttl"><h2>My Workout Plan</h2><div class="sub">Lose weight • Beginner • 6 days</div></div><button class="ib" data-act="go" data-s="data" aria-label="Your data">${ICON.gear}</button></div>
+    <div class="days">${DAYS.map(d=>`<button class="day ${d[2]==='y'?'dy':d[2]==='p'?'dp':''} ${d[1]==='FRI'?'sel':''}" data-act="day"><span class="w">${d[1]}</span><span class="d">${d[0]}</span><i></i></button>`).join("")}</div>`}
+function viewPlanYoga(){
+  return `<div class="screen">
+    ${planHead()}
+    <div class="scroll">
+      <div class="rowh" style="padding-bottom:4px"><h3>Yoga flow</h3><span>30 MINS</span></div>
+      <div style="font-size:13px;color:var(--muted);margin:0 0 12px">Intensity · Gentle</div>
+      <div class="card" style="border-color:rgba(169,155,255,.5)">
+        <div class="cp-head"><span class="cp-tag">${ICON.spark} COPILOT</span><span class="cp-phase">Booked</span></div>
+        <h4>${esc(S.yoga.booked)} · Studio B</h4><p class="opt">Led by Meera S. · replaces today’s push</p>
+        <div class="links" style="justify-content:flex-start;padding:10px 0 0"><button class="link o" data-act="yswitch" style="padding-left:0">Switch back to push</button></div>
+      </div>
+      <div class="sec" style="margin-top:20px">What you will do</div>
+      ${POSES.map((p,i)=>`<div class="tg" style="padding:9px 0;border-bottom:1px solid var(--raised-2)"><div class="v" style="font-size:16px"><span style="color:var(--muted);font-size:13px;margin-right:12px">${i+1}</span>${p[0]}</div><span style="color:var(--muted);font-size:14px">${p[1]}</span></div>`).join("")}
+    </div>
+    <div class="bar"><button class="btn" data-act="go" data-s="yoga">Change time</button><button class="btn pri" data-act="ycheck"><span>Check in</span></button></div>
+  </div>`;
+}
+function viewHome(){
+  const acc=S.accepted;
+  const t=S.yoga.booked?["Yoga flow","30 min · "+S.yoga.booked]:acc?[S.a.int+" push",S.a.dur+" min · adjusted by your copilot"]:["Push",S.p.dur+" min · "+S.p.int];
+  return `<div class="screen"><div class="scroll hm">
+    <div class="hi">Good evening</div><h1>Hi Riza</h1>
+    <div class="hcard"><div class="k">TODAY’S WORKOUT</div><h3>${t[0]}</h3><p>${t[1]}</p>
+      <button class="btn pri full" data-act="go" data-s="plan"><span>Open plan</span></button></div>
+    <div class="tiles">
+      <button class="tile" data-act="homeno"><b>Classes</b><span>Near you today</span></button>
+      <button class="tile" data-act="homeno"><b>Mind</b><span>Meditation, sleep</span></button>
+      <button class="tile" data-act="homeno"><b>Food</b><span>Meals for your goal</span></button>
+      <button class="tile" data-act="homeno"><b>Care</b><span>Talk to an expert</span></button>
+    </div></div>
+    <div class="tabs"><button class="tab on"><i></i>Home</button><button class="tab" data-act="go" data-s="plan"><i></i>Plan</button><button class="tab" data-act="homeno"><i></i>Classes</button><button class="tab" data-act="homeno"><i></i>Profile</button></div>
+  </div>`;
+}
+function viewPlanAccepted(){
+  const r=S.reasons.length?S.reasons:["Low energy"];
+  return `<div class="screen">
+    ${planHead()}
+    <div class="scroll">
+      <div class="rowh" style="padding-bottom:4px"><h3>${S.a.int} push</h3><span>${S.a.dur} MINS</span></div>
+      <div style="font-size:13px;color:var(--muted);margin:0 0 12px">Intensity · ${S.a.int}</div>
+      <div class="card" style="border-color:rgba(62,224,168,.4)">
+        <div class="cp-head"><span class="cp-tag">${ICON.spark} COPILOT</span><span class="cp-phase" style="color:var(--mint)">Accepted</span></div>
+        <h4>Adjusted for today</h4><p class="opt">Because of ${esc(r.slice(0,2).join(" and ").toLowerCase())}. Was ${S.p.dur} min · ${S.p.int}.</p>
+      </div>
+      <div class="ex"><img alt="Incline dumbbell bench press" src="${IMG.inc}"><div><b>Incline Dumbbell Bench Press</b><span>${S.a.reps} Reps • ${S.a.reps} Reps • Lighter weight</span></div><span class="dots">⋮</span></div>
+      <div class="ex"><img alt="Seated cable row" src="${IMG.row}"><div><b>Seated Cable Row</b><span>2 Sets • 10 Reps • Easy pace</span></div><span class="dots">⋮</span></div>
+    </div>
+    <div class="bar"><button class="btn" data-act="restore">Restore original</button><button class="btn pri" data-act="start"><span>Start</span></button></div>
+  </div>`;
+}
+function viewPlan(){
+  if(S.accepted&&!S.yoga.booked)return viewPlanAccepted();
+  if(S.yoga.booked)return viewPlanYoga();
+  const lowE=S.energy!==null&&S.energy<=4;
+  const hi=S.energy!==null&&S.energy>=7;
+  let note="";
+  if(S.settings.checkin){
+    if(lowE||S.chips.length&&!hi)note='<div class="note">Noted. Tap Modify and I will lighten today. Skipping is fine too.</div>';
+    else if(hi)note='<div class="note">Good to hear. Your plan stays as it is.</div>';
+  }
+  const check=S.settings.checkin?`<div class="card">
+    <div class="cp-head"><span class="cp-tag">${ICON.spark} COPILOT</span>${phaseLabel()}</div>
+    <h4>How's your energy today?</h4><p class="opt">Optional · takes 5 seconds</p>
+    <div class="scale" role="group" aria-label="Energy from 1 to 10">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-act="energy" data-n="${n}" aria-pressed="${S.energy===n}">${n}</button>`).join("")}</div>
+    <div class="scale-l"><span>Drained</span><span>Great</span></div>
+    <div class="chips">${["Cramps","Bloating","Fatigue"].map(c=>`<button class="chip" data-act="chip" data-c="${c}" aria-pressed="${S.chips.includes(c)}">${c}</button>`).join("")}</div>
+    ${note}</div>`:`<div class="card"><div class="cp-head"><span class="cp-tag">${ICON.spark} COPILOT</span>${phaseLabel()}</div><h4>Daily check-in is off</h4><p class="opt">Turn it on in Your data whenever you like.</p></div>`;
+  return `<div class="screen">
+    ${planHead()}
+    <div class="scroll">
+      <div class="rowh" style="padding-bottom:4px"><h3>Push</h3><span>${S.p.dur} MINS</span></div>
+      <div style="font-size:13px;color:var(--muted);margin:0 0 12px">Intensity · ${S.p.int}</div>
+      ${check}
+      <div class="ex"><img alt="Incline dumbbell bench press" src="${IMG.inc}"><div><b>Incline Dumbbell Bench Press</b><span>${S.p.reps} Reps • ${S.p.reps} Reps • ${S.p.reps} Reps</span></div><span class="dots">⋮</span></div>
+      <div class="ex"><img alt="Smith machine bench press" src="${IMG.smith}"><div><b>Smith Machine Bench Press</b><span>${S.p.reps} Reps • ${S.p.reps} Reps • ${S.p.reps} Reps</span></div><span class="dots">⋮</span></div>
+    </div>
+    <div class="bar"><button class="btn" data-act="skip">Skip</button><button class="btn" data-act="modify">Modify</button><button class="btn pri" data-act="accept"><span>Accept</span></button></div>
+  </div>`;
+}
+
+function sheetWhy(){
+  return `<div class="scrim" data-act="whyclose"></div><div class="sheet" role="dialog" aria-label="What's getting in the way?">
+    <div class="grab"></div><h3>What's getting in the way?</h3>
+    <p class="t">You've adjusted your last 3 workouts. Tell me what's up so your plan can fit you better.</p>
+    <div class="chips">${REASONS.map(r=>`<button class="chip" data-act="reason" data-r="${r}" aria-pressed="${S.reasons.includes(r)}">${r}</button>`).join("")}</div>
+    <input class="input" id="note" placeholder="Add a note (optional)" value="${esc(S.note)}" aria-label="Add a note">
+    <div class="stack"><button class="btn pri full" data-act="adapt" ${S.reasons.length?'':'disabled'}><span>Adapt my plan</span></button>
+    <button class="link center" data-act="whyclose">Not now</button></div>
+    <p class="foot">Asked only after a repeated pattern, at most once a week.</p></div>`;
+}
+
+function viewAdapted(){
+  const r=S.reasons.length?S.reasons:["Low energy"];
+  const sub=r.slice(0,3).map(x=>x.toUpperCase()).join(" • ")+" • LIGHT DAY";
+  const dur=S.a.dur+" min";
+  const list=r.map(x=>x.toLowerCase()).slice(0,2);
+  const reasonTxt=list.length>1?list.join(" and "):list[0];
+  const what="effort and time";
+  return `<div class="screen">
+    <div class="topbar"><button class="ib" data-act="go" data-s="plan" aria-label="Back">${ICON.back}</button><div class="ttl"><h2>Adjusted for today</h2><div class="sub">${esc(sub)}</div></div></div>
+    <div class="scroll">
+      <div class="rowh"><h3>${S.a.int} push</h3><span>${dur.toUpperCase()}</span></div>
+      <div class="card sum">
+        <div class="sumrow"><div class="k">Intensity</div><div class="v"><s>${S.p.int}</s><span class="ar">→</span>${S.a.int}</div></div>
+        <div class="sumrow"><div class="k">Duration</div><div class="v"><s>${S.p.dur} min</s><span class="ar">→</span>${dur}</div></div>
+        <div class="sumrow"><div class="k">Focus</div><div class="v"><s>Upper body</s><span class="ar">→</span>Light strength + mobility</div></div>
+        <p class="why">I lowered ${what} because you mentioned ${esc(reasonTxt)}. Change anything you like with Modify.</p>
+      </div>
+      <div class="ex"><img alt="Incline dumbbell bench press" src="${IMG.inc}"><div><b>Incline Dumbbell Bench Press</b><span>${S.a.reps} Reps • ${S.a.reps} Reps • Lighter weight</span></div><span class="dots">⋮</span></div>
+      <div class="ex"><img alt="Seated cable row" src="${IMG.row}"><div><b>Seated Cable Row</b><span>2 Sets • 10 Reps • Easy pace</span></div><span class="dots">⋮</span></div>
+      <button class="concept" data-act="go" data-s="yoga"><span class="pill">OPTION</span><span><b>Prefer something different?</b><span class="s">Yoga flow · 30 min · Studio B</span></span></button>
+      <div class="links"><button class="link m" data-act="keep">Keep original</button><button class="link o" data-act="go" data-s="trainer">Talk to a trainer →</button></div>
+    </div>
+    <div class="bar"><button class="btn" data-act="modify2">Modify</button><button class="btn pri" data-act="accept2"><span>Accept</span></button></div>
+  </div>`;
+}
+
+function viewTrainer(){
+  const ph=!S.settings.period;
+  return `<div class="screen full-screen" style="padding-top:44px">
+    <button class="ib close" data-act="go" data-s="adapted" aria-label="Close">${ICON.x}</button>
+    <div class="scroll" style="padding-top:4px">
+      <h1 class="h1">Talk it through</h1>
+      <p class="p">A Cult trainer can look at your last few check-ins and adjust your plan with you.</p>
+      <div class="card" style="margin-top:20px"><div class="trainer"><div class="av">AK</div><div><b style="font-size:19px">Ananya K.</b><div style="color:var(--muted);font-size:14px">Cult trainer · strength &amp; mobility</div></div></div></div>
+      <div class="sec">What your trainer can see</div>
+      <div class="tg"><div><div class="k">Last 3 check-ins</div><div class="v">Energy and symptoms</div></div>${sw("sh-checkins",S.share.checkins)}</div>
+      <div class="tg ${ph?'dis':''}"><div><div class="k">Cycle phase estimate</div><div class="v">${ph?'Period app is off':'From your connected app'}</div></div>${sw("sh-phase",S.share.phase&&!ph,ph)}</div>
+      <div class="tg"><div><div class="k">Workout history</div><div class="v">Accepted, modified, skipped</div></div>${sw("sh-history",S.share.history)}</div>
+    </div>
+    <div style="padding:0 20px 22px"><div class="stack" style="margin-top:0">
+      <button class="btn pri full" data-act="msg"><span>Message trainer</span></button>
+      <button class="btn full" data-act="book">Book a 10-min call</button>
+      <button class="link center" data-act="go" data-s="adapted">Not now</button></div>
+      <p class="foot">You choose what's shared. Stop sharing any time.</p></div>
+  </div>`;
+}
+
+function viewData(){
+  const d=S.draft||S.settings;
+  const dirty=JSON.stringify(d)!==JSON.stringify(S.settings);
+  const row=(id,k,v,on)=>`<div class="tg"><div><div class="k">${k}</div><div class="v">${v}</div></div>${sw("d-"+id,on)}</div>`;
+  return `<div class="screen full-screen" style="padding-top:44px">
+    <button class="ib close" data-act="go" data-s="plan" aria-label="Close">${ICON.x}</button>
+    <div class="scroll" style="padding-top:4px">
+      <h1 class="h1">Your data</h1>
+      <div style="margin-top:14px">
+      ${row("period","Period tracking app","Cycle dates and symptoms",d.period)}
+      ${row("health","Apple Health","Activity and heart rate",d.health)}
+      ${row("checkin","Daily energy check-in","Optional, skip any day",d.checkin)}
+      ${row("why",'"Why?" check-ins',"At most once a week",d.why)}
+      ${row("trainer","Share with my trainer","Off until you say so",d.trainer)}
+      </div>
+    </div>
+    <div style="padding:0 20px 20px">
+      <button class="btn full" style="background:${dirty?'#fff':'var(--raised)'};color:${dirty?'#111':'#6b6e78'}" data-act="save" ${dirty?'':'disabled'}>Save changes</button>
+      <div style="display:flex;align-items:center;gap:14px;margin:14px 0;color:var(--muted);font-size:13px"><i style="flex:1;height:1px;background:var(--line)"></i>OR<i style="flex:1;height:1px;background:var(--line)"></i></div>
+      <button class="link center danger" style="width:100%" data-act="delask">Delete my cycle data</button>
+      <p class="foot" style="margin-top:12px">Used only to shape your workouts. Never sold or shared. The copilot doesn't diagnose; for symptoms that worry you, speak to a doctor.</p>
+    </div>
+  </div>`;
+}
+
+function viewYoga(){
+    const slots=[["Today · 6:00 pm","6 spots left"],["Today · 7:15 pm","9 spots left"],["Tomorrow · 7:30 am","4 spots left"]];
+  const r=S.reasons.length?S.reasons.slice(0,2).map(x=>x.toLowerCase()).join(" and "):"low energy and cramps";
+  return `<div class="screen">
+    <div class="topbar"><button class="ib" data-act="go" data-s="adapted" aria-label="Back">${ICON.back}</button><div class="ttl"><h2>Yoga flow</h2><div class="sub">Gentle • Mobility + breath • Studio B</div></div></div>
+    <div class="scroll">
+      <div class="rowh"><h3>Gentle flow</h3><span>30 MIN</span></div>
+      <div class="card sum">
+        <div class="sumrow"><div class="k">Led by</div><div class="v">Meera S.<span style="color:var(--muted);font-size:15px;font-weight:500">Cult yoga instructor</span></div></div>
+        <div class="sumrow"><div class="k">Why this</div><div class="v" style="font-size:16px;font-weight:500;color:var(--body)">Easy on ${esc(r)}. You stay in Cult and keep your streak.</div></div>
+      </div>
+      <div class="sec" style="margin-top:20px">What you will do</div>
+      ${POSES.map((p,i)=>`<div class="tg" style="padding:9px 0;border-bottom:1px solid var(--raised-2)"><div class="v" style="font-size:16px"><span style="color:var(--muted);font-size:13px;margin-right:12px">${i+1}</span>${p[0]}</div><span style="color:var(--muted);font-size:14px">${p[1]}</span></div>`).join("")}
+      <div class="sec">Pick a time</div>
+      <div class="slots" style="margin-top:6px">${slots.map(s=>`<button class="slot" data-act="yslot" data-s="${s[0]}" style="${S.yoga.slot===s[0]?'outline:2px solid #fff':''}"><span>${s[0]}</span><span style="color:var(--muted);font-weight:500">${s[1]}</span></button>`).join("")}</div>
+      <div class="links"><button class="link m" data-act="go" data-s="adapted">Keep my light push</button></div>
+    </div>
+    <div class="bar"><button class="btn" data-act="go" data-s="adapted">Back</button><button class="btn pri" data-act="ybook"><span>Book yoga</span></button></div>
+  </div>`;
+}
+function openEdit(t){S.edit={t,...S[t]};render()}
+function stepper(label,val,act,unit,d){return `<div class="tg"><div><div class="k">${label}</div><div class="v">${val}${unit}</div></div><div style="display:flex;gap:8px"><button class="ib" style="background:var(--raised-2);font-size:22px" data-act="${act}" data-d="-${d}" aria-label="Decrease ${label}">−</button><button class="ib" style="background:var(--raised-2);font-size:22px" data-act="${act}" data-d="${d}" aria-label="Increase ${label}">+</button></div></div>`}
+function editSheet(){
+  const e=S.edit;if(!e)return"";
+  return `<div class="scrim" data-act="ecancel"></div><div class="sheet" role="dialog" aria-label="Modify workout"><div class="grab"></div><h3>Modify ${e.t==="a"?"today's workout":"your plan"}</h3><p class="t">Change anything. It is her workout, so every number is hers to set.</p>
+  ${stepper("Duration",e.dur,"edur"," min",5)}
+  <div class="tg" style="display:block"><div class="k">Intensity</div><div class="chips">${["Light","Moderate","Moderate–high","High"].map(i=>`<button class="chip" data-act="eint" data-i="${i}" aria-pressed="${e.int===i}">${i}</button>`).join("")}</div></div>
+  ${stepper("Reps per set",e.reps,"ereps","",1)}
+  <div class="stack"><button class="btn pri full" data-act="esave"><span>Save changes</span></button><button class="link center" data-act="ecancel">Cancel</button></div></div>`}
+function overlayView(){
+  const o=S.overlay;if(!o)return"";
+  if(o.type==="done")return `<div class="scrim" data-act="ovclose"></div><div class="sheet center"><div class="grab"></div><div class="ok">${ICON.check}</div><h3>${esc(o.title)}</h3><p class="t">${esc(o.text)}</p><div class="stack"><button class="btn pri full" data-act="${o.back||'ovclose'}"><span>${esc(o.cta||'Done')}</span></button></div></div>`;
+  if(o.type==="slots")return `<div class="scrim" data-act="ovclose"></div><div class="sheet"><div class="grab"></div><h3>Book a 10-min call</h3><p class="t">Pick a time that suits her. Ananya will see only what you shared.</p><div class="slots">${["Today · 6:30 pm","Tomorrow · 8:00 am","Tomorrow · 1:15 pm"].map(s=>`<button class="slot" data-act="slot" data-s="${s}"><span>${s}</span><span style="color:var(--muted)">10 min</span></button>`).join("")}</div><div class="stack"><button class="link center" data-act="ovclose">Cancel</button></div></div>`;
+  if(o.type==="del")return `<div class="scrim" data-act="ovclose"></div><div class="sheet"><div class="grab"></div><h3>Delete cycle data?</h3><p class="t">This removes your cycle dates and symptoms from Cult. The copilot will stop using the phase estimate. This can't be undone.</p><div class="stack"><button class="btn full" style="background:#3a1b22;color:#FF8A8A" data-act="delyes">Delete my cycle data</button><button class="link center" data-act="ovclose">Keep it</button></div></div>`;
+  return"";
+}
+
+function render(){
+  const v={home:viewHome,plan:viewPlan,adapted:viewAdapted,trainer:viewTrainer,data:viewData,yoga:viewYoga}[S.screen]||viewPlan;
+  const sheet=S.sheet==="why"?sheetWhy():"";
+  $("#app").innerHTML=v()+sheet+overlayView()+editSheet()+(S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:"");
+  const key=S.sheet==="why"?"why":S.screen;
+  $("#steps").innerHTML=STEPS.map((s,i)=>`<li><button class="step ${s[0]===key?'on':''}" data-act="jump" data-s="${s[0]}"><span class="n">${i+1}</span><span><span class="t">${s[1]}</span><span class="s">${s[2]}</span></span></button></li>`).join("");
+  const h=HINTS[key];$("#hint-k").textContent=h[0];$("#hint-t").textContent=h[1];
+}
+
+function trigger(kind){ // skip or modify counted as an adjustment
+  S.adjusted++;
+  if(S.adjusted>=3&&!S.asked&&S.settings.why){S.asked=true;S.reasons=[];
+    if(S.energy!==null&&S.energy<=5)S.reasons.push("Low energy");
+    if(S.chips.includes("Cramps"))S.reasons.push("Cramps or pain");
+    if(S.chips.includes("Fatigue")&&!S.reasons.includes("Low energy"))S.reasons.push("Low energy");
+    S.sheet="why";render();return}
+  if(kind==="modify")return openEdit("p");
+  toast(S.settings.why?"Skipped. I already asked this week, so no why this time.":"Skipped. Why? check-ins are off, so I won't ask.");
+}
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const a=b.dataset.act;
+  switch(a){
+    case"jump":{const s=b.dataset.s;S.overlay=null;
+      if(s==="why"){S.screen="plan";S.reasons=S.reasons.length?S.reasons:["Low energy","Cramps or pain"];S.sheet="why";S.asked=true;render()}
+      else{if(s==="adapted"&&!S.reasons.length)S.reasons=["Low energy","Cramps or pain"];go(s)}break}
+    case"go":go(b.dataset.s);break;
+    case"energy":{const n=+b.dataset.n;S.energy=S.energy===n?null:n;render();break}
+    case"chip":{const c=b.dataset.c;S.chips=S.chips.includes(c)?S.chips.filter(x=>x!==c):[...S.chips,c];render();break}
+    case"day":toast("This prototype shows Friday's push day.");break;
+    case"homeno":toast("Only the workout plan is part of this prototype.");break;
+    case"restore":S.accepted=false;render();toast("Original plan restored.");break;
+    case"start":toast("Workout started. Have a good one.");break;
+    case"accept":toast("Push day accepted. Have a good one.");break;
+    case"skip":trigger("skip");break;
+    case"modify":trigger("modify");break;
+    case"whyclose":S.sheet=null;render();toast("Okay. I'll check in again later, never more than once a week.");break;
+    case"reason":{const r=b.dataset.r;S.reasons=S.reasons.includes(r)?S.reasons.filter(x=>x!==r):[...S.reasons,r];const n=$("#note");if(n)S.note=n.value;render();break}
+    case"adapt":{const n=$("#note");if(n)S.note=n.value;S.a={dur:S.reasons.includes("No time")?20:30,int:"Light",reps:8};S.sheet=null;S.screen="adapted";render();break}
+    case"edur":S.edit.dur=Math.min(90,Math.max(10,S.edit.dur+(+b.dataset.d)));render();break;
+    case"ereps":S.edit.reps=Math.min(20,Math.max(4,S.edit.reps+(+b.dataset.d)));render();break;
+    case"eint":S.edit.int=b.dataset.i;render();break;
+    case"esave":{S[S.edit.t]={dur:S.edit.dur,int:S.edit.int,reps:S.edit.reps};const was=S.edit.t;S.edit=null;render();toast(was==="p"?"Plan updated.":"Today's workout updated.");break}
+    case"ecancel":S.edit=null;render();break;
+    case"keep":S.accepted=false;S.screen="plan";render();toast("Original plan kept. Nothing was changed.");break;
+    case"yslot":S.yoga.slot=b.dataset.s;render();break;
+    case"ybook":S.yoga.booked=S.yoga.slot;S.accepted=false;S.overlay={type:"done",title:"Yoga flow booked",text:S.yoga.slot+" in Studio B with Meera S. Today’s push is swapped for this session. You can switch back any time.",cta:"Back to plan",back:"toplan"};render();break;
+    case"ycheck":toast("Checked in. Enjoy your class.");break;
+    case"yswitch":S.yoga.booked=null;render();toast("Back to today’s push. Your yoga booking was released.");break;
+    case"modify2":openEdit("a");break;
+    case"accept2":S.accepted=true;S.yoga.booked=null;S.overlay={type:"done",title:"Added to today",text:S.a.int+" push · "+S.a.dur+" min is now your plan for today. You can still change it any time.",cta:"Back to plan",back:"toplan"};render();break;
+    case"toplan":S.screen="plan";S.overlay=null;render();break;
+    case"tg":{const id=b.dataset.id;
+      if(id.startsWith("sh-")){const k={"sh-checkins":"checkins","sh-phase":"phase","sh-history":"history"}[id];S.share[k]=!S.share[k]}
+      else{const k=id.slice(2);S.draft=S.draft||{...S.settings};S.draft[k]=!S.draft[k]}
+      render();break}
+    case"msg":{const parts=[];if(S.share.checkins)parts.push("your last 3 check-ins");if(S.share.phase&&S.settings.period)parts.push("your cycle phase estimate");if(S.share.history)parts.push("your workout history");
+      S.overlay={type:"done",title:"Message sent to Ananya",text:"She can see "+(parts.length?parts.join(", ").replace(/, ([^,]*)$/," and $1"):"nothing yet, because sharing is off")+". She will reply here.",cta:"Done",back:"toadapted"};render();break}
+    case"book":S.overlay={type:"slots"};render();break;
+    case"slot":S.overlay={type:"done",title:"Call booked",text:b.dataset.s+" with Ananya K. She will look at what you chose to share before the call.",cta:"Done",back:"toadapted"};render();break;
+    case"toadapted":S.screen="adapted";S.overlay=null;render();break;
+    case"ovclose":S.overlay=null;render();break;
+    case"save":S.settings={...S.draft};if(!S.settings.period)S.share.phase=false;S.draft=null;S.screen="plan";render();toast("Saved. Your plan now follows these settings.");break;
+    case"delask":S.overlay={type:"del"};render();break;
+    case"delyes":S.settings.period=false;S.share.phase=false;S.draft={...S.settings};S.overlay=null;render();toast("Cycle data deleted. The phase estimate is off.");break;
+  }
+});
+document.addEventListener("input",e=>{if(e.target.id==="note")S.note=e.target.value});
+$("#reset").addEventListener("click",()=>{S=fresh();render()});
+render();
+</script>
+</body>
+</html>
